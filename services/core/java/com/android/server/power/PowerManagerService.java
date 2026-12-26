@@ -2675,6 +2675,7 @@ public final class PowerManagerService extends SystemService
         for (int groupId : mDisplayGroupPowerStateMapper.getDisplayGroupIdsLocked()) {
             int groupUserActivitySummary = 0;
             long groupNextTimeout = 0;
+            long buttonOffTime = -1;
             if (mDisplayGroupPowerStateMapper.getWakefulnessLocked(groupId) != WAKEFULNESS_ASLEEP) {
                 final long lastUserActivityTime =
                         mDisplayGroupPowerStateMapper.getLastUserActivityTimeLocked(groupId);
@@ -2709,7 +2710,7 @@ public final class PowerManagerService extends SystemService
                                         mDisplayGroupPowerStateMapper
                                                 .getLastButtonActivityTimeLocked(groupId);
 
-                                if (mButtonTimeout != 0 && now > lastButtonActivityTimeout) {
+                                if (mButtonTimeout != 0 && now >= lastButtonActivityTimeout) {
                                     mButtonsLight.setBrightness(BRIGHTNESS_OFF_FLOAT);
                                     mDisplayGroupPowerStateMapper.setButtonOnLocked(groupId, false);
                                 } else {
@@ -2723,15 +2724,13 @@ public final class PowerManagerService extends SystemService
                                                 mButtonTimeout != 0) {
                                             mDisplayGroupPowerStateMapper.setButtonOnLocked(
                                                     groupId, true);
-                                            if (now + mButtonTimeout < nextTimeout) {
-                                                groupNextTimeout = now + mButtonTimeout;
-                                            }
+                                            buttonOffTime = lastButtonActivityTimeout;
                                         }
                                     } else if (mButtonLightOnKeypressOnly &&
-                                            lastButtonActivityTimeout < nextTimeout &&
+                                            mButtonTimeout != 0 &&
                                             mDisplayGroupPowerStateMapper
                                                     .getButtonOnLocked(groupId)) {
-                                        groupNextTimeout = lastButtonActivityTimeout;
+                                        buttonOffTime = lastButtonActivityTimeout;
                                     }
                                 }
                             }
@@ -2825,6 +2824,10 @@ public final class PowerManagerService extends SystemService
                     nextTimeout = groupNextTimeout;
                 } else if (groupNextTimeout != -1) {
                     nextTimeout = Math.min(nextTimeout, groupNextTimeout);
+                }
+                if (buttonOffTime != -1) {
+                    nextTimeout = nextTimeout == -1
+                            ? buttonOffTime : Math.min(nextTimeout, buttonOffTime);
                 }
             }
 
